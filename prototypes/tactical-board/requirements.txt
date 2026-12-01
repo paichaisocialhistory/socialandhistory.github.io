@@ -1,0 +1,7 @@
+# GPU 컴퓨터에서 영상 분석에 필요한 것
+#
+# PyTorch 는 CUDA 버전에 맞춰 따로 설치해야 한다(README 참고).
+# 아래는 그 뒤에 설치한다.
+ultralytics>=8.3
+opencv-python>=4.10
+numpy>=1.26

@@ -7,9 +7,17 @@
 
 | 한다 | 하지 않는다 |
 |---|---|
-| 화면 좌표 → 경기장 좌표 변환 | 선수 자동 검출 |
-| 궤적을 전술판 그림으로 | 패스·슛 같은 동작 인식 |
+| 선수 자동 검출·추적 (`detect_players.py`) | 패스·슛 같은 동작 인식 |
+| 화면 좌표 → 경기장 좌표 변환 | 개인 식별(누가 누구인지) |
+| 궤적을 전술판 그림으로 | 팀 자동 구분 |
 | 보정 오차가 결과에 미치는 영향 측정 | 실시간 처리 |
+
+GPU 컴퓨터 설치·실행은 **`SETUP_GPU.md`** 를 보세요.
+
+> **검증 상태:** 좌표 변환(`tactical_board.py`)은 정답을 아는 합성 영상으로
+> 검증했습니다. **검출 단계(`detect_players.py`)는 실행 검증을 못 했습니다** —
+> 작성 환경에서 YOLO 실행이 허용되지 않았습니다. 문법과 출력 형식만 확인한
+> 상태이니, GPU 컴퓨터에서 `--max-frames 100` 으로 먼저 짧게 돌려 보세요.
 
 쓰는 기술은 **호모그래피 하나**다. 경기장은 평면이므로 화면에서 네 모서리만
 찍어 주면 나머지 점은 모두 계산으로 변환된다. 학습도, 학습 데이터도 필요 없다.
@@ -23,6 +31,9 @@
 python -m venv .venv && source .venv/bin/activate
 pip install opencv-python-headless numpy
 
+python detect_players.py 경기영상.mp4   # 실제 영상에서 선수 검출 (GPU 권장)
+
+# 아래는 좌표 변환만 따로 시험할 때
 python make_sample_clip.py        # 가짜 경기 영상 + 정답 좌표 생성
 python tactical_board.py          # 화면 좌표 → 경기장 좌표 변환
 python check_accuracy.py          # 변환이 맞는지 검증
