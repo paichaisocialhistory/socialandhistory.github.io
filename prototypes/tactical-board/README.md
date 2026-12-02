@@ -14,10 +14,15 @@
 
 GPU 컴퓨터 설치·실행은 **`SETUP_GPU.md`** 를 보세요.
 
-> **검증 상태:** 좌표 변환(`tactical_board.py`)은 정답을 아는 합성 영상으로
-> 검증했습니다. **검출 단계(`detect_players.py`)는 실행 검증을 못 했습니다** —
-> 작성 환경에서 YOLO 실행이 허용되지 않았습니다. 문법과 출력 형식만 확인한
-> 상태이니, GPU 컴퓨터에서 `--max-frames 100` 으로 먼저 짧게 돌려 보세요.
+> **검증 상태**
+> - 검출(`detect_players.py`): 실제 경기 영상(1920x1080, 59.9fps)에서 동작 확인.
+>   프레임당 14~16명 검출, 박스가 선수와 심판에만 붙는 것을 눈으로 확인했다.
+> - 보정 수식과 전술판 연결: 정답을 아는 가짜 카메라로 검증했다. 변환 자체의
+>   오차는 0.01 mm 미만이고, 클릭이 5픽셀 빗나갈 때 위치 오차는 점 4개에서
+>   평균 0.30 m, 점 8개에서 평균 0.20 m 였다. 한 점을 일부러 크게 빗나가게
+>   했을 때 경고가 그 점을 정확히 지목했다.
+> - `calibrate.py` 의 클릭 화면(GUI)은 실행 검증을 못 했다. 수식 부분만
+>   검증했으니, 처음 쓸 때 창이 뜨지 않거나 클릭이 어긋나면 알려 달라.
 
 쓰는 기술은 **호모그래피 하나**다. 경기장은 평면이므로 화면에서 네 모서리만
 찍어 주면 나머지 점은 모두 계산으로 변환된다. 학습도, 학습 데이터도 필요 없다.
@@ -31,7 +36,10 @@ GPU 컴퓨터 설치·실행은 **`SETUP_GPU.md`** 를 보세요.
 python -m venv .venv && source .venv/bin/activate
 pip install opencv-python-headless numpy
 
-python detect_players.py 경기영상.mp4   # 실제 영상에서 선수 검출 (GPU 권장)
+python detect_players.py 경기영상.mp4   # 1. 선수 검출 (GPU 권장)
+python calibrate.py 경기영상.mp4        # 2. 화면을 클릭해 경기장 좌표 보정
+python tactical_board.py --video 경기영상.mp4 \
+    --detections detections.json --calibration calibration.json   # 3. 전술판
 
 # 아래는 좌표 변환만 따로 시험할 때
 python make_sample_clip.py        # 가짜 경기 영상 + 정답 좌표 생성

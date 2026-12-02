@@ -44,11 +44,12 @@ def to_pitch(points: np.ndarray, homography: np.ndarray) -> np.ndarray:
     return cv2.perspectiveTransform(pts, homography).reshape(-1, 2)
 
 
-def draw_top_down(tracks: dict[str, list[list[float]]], path: Path) -> None:
+def draw_top_down(tracks: dict[str, list[list[float]]], path: Path,
+                  length: float = PITCH_L, width: float = PITCH_W) -> None:
     """전술판 그림. 선은 배경으로 물러나고 선수 궤적만 눈에 들어오게."""
     scale = 9  # 1 m = 9 px
     margin = 30
-    w, h = int(PITCH_L * scale) + margin * 2, int(PITCH_W * scale) + margin * 2
+    w, h = int(length * scale) + margin * 2, int(width * scale) + margin * 2
     img = np.full((h, w, 3), 251, np.uint8)
 
     line = (214, 216, 220)
@@ -56,11 +57,12 @@ def draw_top_down(tracks: dict[str, list[list[float]]], path: Path) -> None:
     def m2px(x: float, y: float) -> tuple[int, int]:
         return int(margin + x * scale), int(margin + y * scale)
 
-    cv2.rectangle(img, m2px(0, 0), m2px(PITCH_L, PITCH_W), line, 2)
-    cv2.line(img, m2px(PITCH_L / 2, 0), m2px(PITCH_L / 2, PITCH_W), line, 2)
-    cv2.circle(img, m2px(PITCH_L / 2, PITCH_W / 2), int(9.15 * scale), line, 2)
-    cv2.rectangle(img, m2px(0, 13.85), m2px(16.5, 54.15), line, 2)
-    cv2.rectangle(img, m2px(PITCH_L - 16.5, 13.85), m2px(PITCH_L, 54.15), line, 2)
+    cy = width / 2
+    cv2.rectangle(img, m2px(0, 0), m2px(length, width), line, 2)
+    cv2.line(img, m2px(length / 2, 0), m2px(length / 2, width), line, 2)
+    cv2.circle(img, m2px(length / 2, cy), int(9.15 * scale), line, 2)
+    cv2.rectangle(img, m2px(0, cy - 20.16), m2px(16.5, cy + 20.16), line, 2)
+    cv2.rectangle(img, m2px(length - 16.5, cy - 20.16), m2px(length, cy + 20.16), line, 2)
 
     mark = (214, 120, 42)  # 데이터 색 (BGR) - 웹 전술판과 같은 파랑 계열
     for shirt, path_pts in tracks.items():
@@ -77,16 +79,22 @@ def draw_top_down(tracks: dict[str, list[list[float]]], path: Path) -> None:
     cv2.imwrite(str(path), img)
 
 
-def draw_overlay(video: Path, corners: list[list[float]], path: Path) -> None:
-    """보정점이 경기장 모서리에 제대로 찍혔는지 눈으로 확인하는 그림."""
+def draw_overlay(video: Path, corners: list[list[float]], path: Path,
+                 close: bool = True, frame_no: int = 0) -> None:
+    """보정점이 의도한 지점에 제대로 찍혔는지 눈으로 확인하는 그림."""
     cap = cv2.VideoCapture(str(video))
+    if frame_no:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_no)
     ok, frame = cap.read()
     cap.release()
     if not ok:
         return
 
     pts = np.int32(corners)
-    cv2.polylines(frame, [pts], True, (60, 200, 255), 2, cv2.LINE_AA)
+    if close and len(pts) == 4:
+        # 네 코너를 찍은 경우에만 사각형으로 이어 준다. 페널티박스 모서리 등을
+        # 섞어 찍으면 이어 봐야 의미가 없으므로 점만 표시한다.
+        cv2.polylines(frame, [pts], True, (60, 200, 255), 2, cv2.LINE_AA)
     for i, (x, y) in enumerate(pts):
         cv2.circle(frame, (int(x), int(y)), 9, (60, 200, 255), -1, cv2.LINE_AA)
         cv2.putText(
@@ -102,29 +110,67 @@ def main() -> None:
     parser.add_argument("--detections", type=Path, default=here / "out" / "detections.json")
     parser.add_argument("--video", type=Path, default=here / "out" / "sample_match.mp4")
     parser.add_argument("--out", type=Path, default=here / "out")
+    parser.add_argument("--calibration", type=Path, default=None,
+                        help="calibrate.py 가 만든 보정 파일. 없으면 예시 영상용 기본값을 쓴다")
+    parser.add_argument("--margin", type=float, default=5.0,
+                        help="경기장 밖 이 거리(m)를 넘는 점은 버린다. 벤치·관중 오검출 제거용")
     args = parser.parse_args()
 
     data = json.loads(args.detections.read_text(encoding="utf-8"))
-    homography = build_homography(DEFAULT_CALIBRATION)
+
+    length, width = PITCH_L, PITCH_W
+    marks = DEFAULT_CALIBRATION
+    close_shape = True
+    frame_no = 0
+    if args.calibration:
+        calib = json.loads(args.calibration.read_text(encoding="utf-8"))
+        homography = np.array(calib["homography"], dtype=np.float32)
+        length = calib["pitch"]["length"]
+        width = calib["pitch"]["width"]
+        marks = [pt["image"] for pt in calib["points"]]
+        close_shape = all("코너" in pt["name"] for pt in calib["points"])
+        frame_no = calib.get("frame", 0)
+        err = calib.get("reprojection_error", {})
+        print(f"보정: {args.calibration} (점 {len(marks)}개, 경기장 {length} x {width} m)")
+        if err.get("checkable"):
+            print(f"      되돌림 오차 평균 {err.get('mean_m')} m, 최대 {err.get('max_m')} m")
+    else:
+        homography = build_homography(DEFAULT_CALIBRATION)
+        print("보정 파일을 주지 않아 예시 영상용 기본값을 씁니다.")
+        print("실제 경기 영상이라면 먼저 calibrate.py 를 돌리세요.")
 
     tracks: dict[str, list[list[float]]] = {}
+    dropped = 0
     for frame in data["frames"]:
         for shirt, (px, py) in frame["players"].items():
             x, y = to_pitch(np.float32([[px, py]]), homography)[0]
+            # 경기장 밖으로 멀리 나간 점은 벤치나 관중을 잡은 것이거나,
+            # 보정이 틀린 것이다. 궤적에 섞이면 통계를 망친다.
+            if not (-args.margin <= x <= length + args.margin
+                    and -args.margin <= y <= width + args.margin):
+                dropped += 1
+                continue
             tracks.setdefault(shirt, []).append([round(float(x), 3), round(float(y), 3)])
+    tracks = {k: v for k, v in tracks.items() if v}
 
     args.out.mkdir(exist_ok=True)
     (args.out / "tactical.json").write_text(
         json.dumps(
-            {"units": "meters", "pitch": {"length": PITCH_L, "width": PITCH_W}, "tracks": tracks},
+            {"units": "meters", "pitch": {"length": length, "width": width}, "tracks": tracks},
             ensure_ascii=False,
         ),
         encoding="utf-8",
     )
 
-    draw_top_down(tracks, args.out / "top_down.png")
-    draw_overlay(args.video, DEFAULT_CALIBRATION, args.out / "overlay.png")
+    draw_top_down(tracks, args.out / "top_down.png", length, width)
+    draw_overlay(args.video, marks, args.out / "overlay.png", close_shape, frame_no)
 
+    if dropped:
+        total = dropped + sum(len(v) for v in tracks.values())
+        print(f"경기장 밖으로 나가 버린 점: {dropped}개 ({dropped/total*100:.1f}%)")
+        if dropped / total > 0.3:
+            print("  [주의] 3할을 넘습니다. 보정이 틀렸을 가능성이 큽니다.")
+            print("         overlay.png 에서 보정점이 제 위치에 찍혔는지 확인하세요.")
     print(f"선수 {len(tracks)}명, 프레임 {len(data['frames'])}개 변환 완료")
     print(f"  {args.out / 'tactical.json'}")
     print(f"  {args.out / 'top_down.png'}")
