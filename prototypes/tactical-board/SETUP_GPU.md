@@ -33,12 +33,23 @@ python --version
 
 작업할 폴더에서:
 
-```bash
+```powershell
 python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
 
-# Windows
-.venv\Scripts\activate
-# macOS / Linux
+성공하면 줄 앞에 `(.venv)` 가 붙습니다. **"이 시스템에서 스크립트를 실행할 수
+없으므로" 라는 오류**가 나면 파워셸의 기본 차단 설정 때문입니다. 아래를 한 번
+실행한 뒤 다시 하세요.
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+맥 / 리눅스라면:
+
+```bash
+python3 -m venv .venv
 source .venv/bin/activate
 ```
 
@@ -47,21 +58,40 @@ source .venv/bin/activate
 **이 단계가 제일 중요합니다.** 그냥 `pip install torch` 하면 CPU 전용이 깔려
 GPU 를 못 씁니다.
 
-[pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/) 에서
-본인 CUDA 버전을 고르면 명령어를 알려 줍니다. 예시(CUDA 12.1):
+PyPI 는 윈도우용으로 CPU 휠만 올려두기 때문에, **`--index-url` 로 CUDA 전용
+저장소를 직접 지정해야 합니다.**
 
-```bash
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+#### 이 학교 컴퓨터용 명령어 (RTX 3080 / 드라이버 CUDA 13.2)
+
+```powershell
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
 ```
 
-설치 뒤 확인:
+`cu130` 은 CUDA 13.0 용 빌드입니다. 휠이 자체 CUDA 런타임을 포함하므로
+**13.0 이상을 지원하는 드라이버면 그대로 동작합니다** — 13.2 드라이버에서
+문제없습니다. CUDA 툴킷을 따로 설치할 필요도 없습니다.
 
-```bash
+`No matching distribution found` 가 나오면 그때만
+[pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/) 에서
+현재 제공 중인 버전을 확인하세요.
+
+### 반드시 확인 (건너뛰지 마세요)
+
+```powershell
 python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 ```
 
-**`True` 와 그래픽카드 이름**이 나와야 합니다. `False` 면 CPU 버전이 깔린
-것이니 위 명령을 다시 하세요.
+```
+True NVIDIA GeForce RTX 3080
+```
+
+이렇게 나와야 합니다. **`False` 가 나오면 CPU 버전이 깔린 것입니다.** 그대로
+진행하면 10분짜리 영상 분석에 몇 시간이 걸립니다. 아래로 지우고 위 설치 명령을
+다시 하세요.
+
+```powershell
+pip uninstall -y torch torchvision
+```
 
 ### 나머지 설치
 
