@@ -101,9 +101,18 @@ pip uninstall -y torch torchvision
 
 ### 나머지 설치
 
-```bash
+먼저 **줄 앞에 `(.venv)` 가 붙어 있는지 확인하세요.** 없으면 가상환경이 꺼진
+것이고, 설치가 컴퓨터 전체 파이썬으로 들어갑니다. 파워셸을 새로 열었다면
+매번 다시 켜야 합니다.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
+
+오류 메시지가 어느 경로의 파이썬을 가리키는지 보면 지금 어디에 설치 중인지
+알 수 있습니다. `.venv\Lib\site-packages` 면 가상환경 안, `AppData\Local\
+Programs\Python` 이면 가상환경 밖입니다.
 
 ---
 

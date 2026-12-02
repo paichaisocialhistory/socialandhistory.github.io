@@ -103,7 +103,7 @@ def main() -> None:
         per_frame = {}
         for shirt, path in tracks.items():
             ground = path[i]
-            # 선수는 발이 땅에 닿는다 — 발 위치를 투영해야 좌표가 맞는다.
+            # 선수는 발이 땅에 닿는다 - 발 위치를 투영해야 좌표가 맞는다.
             foot = project(ground.reshape(1, 2), matrix)[0]
             per_frame[shirt] = [float(foot[0]), float(foot[1])]
 

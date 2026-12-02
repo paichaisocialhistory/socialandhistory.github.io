@@ -62,7 +62,7 @@ def draw_top_down(tracks: dict[str, list[list[float]]], path: Path) -> None:
     cv2.rectangle(img, m2px(0, 13.85), m2px(16.5, 54.15), line, 2)
     cv2.rectangle(img, m2px(PITCH_L - 16.5, 13.85), m2px(PITCH_L, 54.15), line, 2)
 
-    mark = (214, 120, 42)  # 데이터 색 (BGR) — 웹 전술판과 같은 파랑 계열
+    mark = (214, 120, 42)  # 데이터 색 (BGR) - 웹 전술판과 같은 파랑 계열
     for shirt, path_pts in tracks.items():
         pts = np.array([m2px(x, y) for x, y in path_pts], np.int32)
         cv2.polylines(img, [pts], False, mark, 2, cv2.LINE_AA)
