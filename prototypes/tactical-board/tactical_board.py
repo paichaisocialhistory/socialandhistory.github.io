@@ -112,6 +112,10 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=here / "out")
     parser.add_argument("--calibration", type=Path, default=None,
                         help="calibrate.py 가 만든 보정 파일. 없으면 예시 영상용 기본값을 쓴다")
+    parser.add_argument("--length", type=float, default=None,
+                        help="나중에 실측한 경기장 길이(m). 보정 파일의 값을 대신한다")
+    parser.add_argument("--width", type=float, default=None,
+                        help="나중에 실측한 경기장 폭(m)")
     parser.add_argument("--margin", type=float, default=5.0,
                         help="경기장 밖 이 거리(m)를 넘는 점은 버린다. 벤치·관중 오검출 제거용")
     args = parser.parse_args()
@@ -132,6 +136,21 @@ def main() -> None:
         frame_no = calib.get("frame", 0)
         err = calib.get("reprojection_error", {})
         print(f"보정: {args.calibration} (점 {len(marks)}개, 경기장 {length} x {width} m)")
+
+        # 보정할 때 몰랐던 실측 크기를 나중에 반영한다. 경기장 크기에 비례하는
+        # 점만 썼다면 변환에 배율만 곱하면 되므로 다시 클릭할 필요가 없다.
+        want_l = args.length if args.length else length
+        want_w = args.width if args.width else width
+        if (want_l, want_w) != (length, width):
+            if not calib.get("proportional_only", False):
+                raise SystemExit(
+                    f"경기장 크기를 {length}x{width} 에서 {want_l}x{want_w} 로 바꿀 수 없습니다.\n"
+                    "보정에 페널티박스처럼 절대 거리로 정해지는 점이 섞여 있어서,\n"
+                    "배율만 곱해서는 맞지 않습니다. calibrate.py 를 실측값으로 다시 돌리세요.")
+            scale = np.float32([[want_l / length, 0, 0], [0, want_w / width, 0], [0, 0, 1]])
+            homography = scale @ homography
+            print(f"      실측 반영: {length}x{width} -> {want_l}x{want_w} m")
+            length, width = want_l, want_w
         if err.get("checkable"):
             print(f"      되돌림 오차 평균 {err.get('mean_m')} m, 최대 {err.get('max_m')} m")
     else:

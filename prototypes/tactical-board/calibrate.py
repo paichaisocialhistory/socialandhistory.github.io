@@ -74,6 +74,15 @@ def landmark_table(
     return table
 
 
+# 경기장 길이·폭에만 비례하는 기준점. 이것만 쓰면 나중에 실측 크기를 알았을 때
+# 다시 클릭하지 않고 숫자만 고쳐 쓸 수 있다. 페널티박스는 16.5 m 처럼 절대
+# 거리로 정해지므로 크기를 바꾸면 위치가 비례해서 움직이지 않는다.
+PROPORTIONAL = {
+    "왼쪽 위 코너", "오른쪽 위 코너", "오른쪽 아래 코너", "왼쪽 아래 코너",
+    "하프라인 위쪽 끝", "하프라인 아래쪽 끝", "센터 서클 중심",
+}
+
+
 def solve(picked: list[dict]) -> tuple[np.ndarray, dict]:
     """클릭한 점들로 호모그래피를 구하고, 되돌려 맞춰 오차를 센다.
 
@@ -225,9 +234,19 @@ def main() -> None:
         "pitch": {"length": args.length, "width": args.width},
         "rotate180": args.rotate180,
         "points": picked,
+        "proportional_only": all(pt["name"] in PROPORTIONAL for pt in picked),
         "homography": homography.tolist(),
         "reprojection_error": report,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
+    if all(pt["name"] in PROPORTIONAL for pt in picked):
+        print("\n모두 경기장 크기에 비례하는 점만 썼습니다. 나중에 운동장을 실측해")
+        print("크기가 달랐더라도, 다시 클릭하지 않고 숫자만 고쳐 쓸 수 있습니다.")
+    else:
+        used = [pt["name"] for pt in picked if pt["name"] not in PROPORTIONAL]
+        print(f"\n[참고] 페널티박스·골에어리어 점을 {len(used)}개 썼습니다.")
+        print("       이 점들은 16.5 m 같은 절대 거리로 정해지므로, 경기장 크기를")
+        print("       잘못 넣었다면 나중에 숫자만 고칠 수 없고 다시 찍어야 합니다.")
+
     print(f"\n저장: {args.out}")
     print(f"다음: python tactical_board.py --video {args.video} --calibration {args.out}")
 
