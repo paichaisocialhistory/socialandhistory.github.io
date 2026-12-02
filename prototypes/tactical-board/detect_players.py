@@ -132,10 +132,32 @@ def main() -> None:
     if args.preview:
         print(f"확인용 영상: {args.preview}")
 
-    # 추적 번호가 사람 수보다 훨씬 많으면 ID 가 계속 갈렸다는 뜻이다.
-    if counts and len(seen_ids) > max(counts) * 2:
-        print(f"\n[주의] 추적 번호 {len(seen_ids)}개 > 동시 최대 인원 {max(counts)}명의 2배입니다.")
-        print("       선수가 겹칠 때 번호가 자주 바뀌었습니다. 개인 단위 통계는 믿기 어렵습니다.")
+    # 추적 번호가 얼마나 빨리 늘어나는지를 본다. 총 개수만 보면 짧게 분석했을 때
+    # 문제를 놓친다. 화면에 있는 사람 수를 넘어 새로 생긴 번호를 초당 비율로 센다.
+    if counts and frames:
+        seconds = len(frames) * args.every / fps if fps else 0
+        extra = len(seen_ids) - max(counts)
+        print()
+        if seconds > 0 and extra > 0:
+            rate = extra / seconds
+            print(f"번호 교체율: {rate:.1f}개/초 "
+                  f"(동시 최대 {max(counts)}명인데 번호는 {len(seen_ids)}개, {seconds:.1f}초 분석)")
+            if rate >= 0.2:
+                print("  → 선수가 겹칠 때 번호가 자주 갈립니다. **개인 단위 기록은 쓸 수 없습니다.**")
+                print("     (누가 몇 m 뛰었는지 등) 팀 전체의 밀집도·점유 영역 같은 집단 지표만")
+                print("     의미가 있습니다. 등번호가 없으면 피할 수 없는 한계입니다.")
+            else:
+                print("  → 번호가 비교적 안정적입니다. 짧은 구간이라면 개인 단위도 참고할 수 있습니다.")
+        else:
+            print(f"번호 교체 없음 (동시 최대 {max(counts)}명, 번호 {len(seen_ids)}개)")
+
+    # 초당 프레임이 과하면 처리 시간만 길어진다. 축구 전술 분석에는 10fps 면 넉넉하다.
+    effective = fps / args.every if fps else 0
+    if effective > 15:
+        suggest = max(2, round(fps / 10))
+        print(f"\n[속도] 지금 초당 {effective:.0f}프레임을 처리합니다. 전술 분석에는 과합니다.")
+        print(f"       --every {suggest} 를 주면 초당 약 {fps/suggest:.0f}프레임으로 줄어"
+              f" 처리 시간이 {suggest/args.every:.0f}분의 1이 됩니다.")
 
 
 if __name__ == "__main__":

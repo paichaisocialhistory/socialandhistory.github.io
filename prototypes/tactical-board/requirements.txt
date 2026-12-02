@@ -2,5 +2,6 @@
 # This file is intentionally ASCII-only: pip reads it with the system locale
 # encoding (cp949 on Korean Windows), so non-ASCII comments crash the install.
 ultralytics>=8.3
+lap>=0.5.12          # ByteTrack needs it; ultralytics otherwise pip-installs it mid-run
 opencv-python>=4.10
 numpy>=1.26
