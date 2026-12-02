@@ -36,6 +36,7 @@ GPU 컴퓨터 설치·실행은 **`SETUP_GPU.md`** 를 보세요.
 python -m venv .venv && source .venv/bin/activate
 pip install opencv-python-headless numpy
 
+python check_drift.py 경기영상.mp4      # 0. 촬영 중 카메라가 움직였는지 검사
 python detect_players.py 경기영상.mp4   # 1. 선수 검출 (GPU 권장)
 python calibrate.py 경기영상.mp4        # 2. 화면을 클릭해 경기장 좌표 보정
 python tactical_board.py --video 경기영상.mp4 \
