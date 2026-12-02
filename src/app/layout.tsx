@@ -4,7 +4,7 @@ import { SiteNav } from '@/components/site-nav';
 import { PasswordSetupGate } from '@/components/password-setup-gate';
 import { getFeatures } from '@/lib/features';
 import { isSupabaseConfigured } from '@/lib/env';
-import { createSupabaseServerClient, getCurrentUser, getProfile, isAdmin, isStaff } from '@/lib/supabase/server';
+import { createSupabaseServerClient, getCurrentUser, getProfile, isAdmin, isCoach, isStaff } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: {
@@ -26,6 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const user = configured ? await getCurrentUser() : null;
   const admin = configured && user ? await isAdmin() : false;
   const staff = configured && user ? await isStaff() : false;
+  const coach = configured && user ? await isCoach() : false;
 
   // 학생 계정이면 자기 선수 화면으로 가는 바로가기를 메뉴에 넣는다.
   const profile = configured && user ? await getProfile() : null;
@@ -47,6 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           features={features}
           isAdmin={admin}
           isStaff={staff}
+          isCoach={coach}
           studentNo={studentNo}
           userEmail={user?.email ?? null}
           minimal={profile?.must_set_password ?? false}

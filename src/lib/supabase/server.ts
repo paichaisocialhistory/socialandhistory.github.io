@@ -46,6 +46,17 @@ export async function isAdmin(): Promise<boolean> {
   return data === true;
 }
 
+/** 감독 역할 여부. 어느 팀인지는 따지지 않는다. */
+export async function isCoach(): Promise<boolean> {
+  const supabase = await createSupabaseServerClient();
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return false;
+
+  const { data, error } = await supabase.rpc('is_coach');
+  if (error) return false;
+  return data === true;
+}
+
 /** 최종관리자 여부. 관리자를 임명하고 되돌릴 수 없는 작업을 할 수 있다. */
 export async function isOwner(): Promise<boolean> {
   const supabase = await createSupabaseServerClient();

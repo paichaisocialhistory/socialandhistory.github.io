@@ -6,6 +6,8 @@ export type NavProps = {
   features: Features;
   isAdmin: boolean;
   isStaff: boolean;
+  /** 감독이면 '내 팀' 메뉴를 보여 준다. */
+  isCoach: boolean;
   /** 로그인한 학생 계정에 연결된 선수의 학번. 없으면 null. */
   studentNo: string | null;
   userEmail: string | null;
@@ -13,7 +15,7 @@ export type NavProps = {
   minimal?: boolean;
 };
 
-function buildLinks({ features, isAdmin, isStaff, studentNo }: NavProps) {
+function buildLinks({ features, isAdmin, isCoach, isStaff, studentNo }: NavProps) {
   const links: { href: string; label: string }[] = [
     { href: '/', label: '홈' },
     { href: '/teams', label: '팀' },
@@ -36,6 +38,10 @@ function buildLinks({ features, isAdmin, isStaff, studentNo }: NavProps) {
   }
   if (studentNo) {
     links.push({ href: `/players/${studentNo}`, label: '내 기록' });
+  }
+
+  if (isCoach) {
+    links.push({ href: '/coach', label: '내 팀' });
   }
 
   if (isAdmin) {
