@@ -29,12 +29,18 @@ python --version
 
 **Python 3.10 ~ 3.12** 를 권장합니다.
 
+`Python` 한 단어만 나오고 버전 숫자가 없으면, 윈도우가 기본으로 넣어두는 빈
+껍데기(앱 실행 별칭)가 응답한 것입니다. 이때는 `py --version` 을 해 보세요.
+숫자가 나오면 실제 파이썬은 설치돼 있는 것이니, **아래에서 `python` 대신 `py`
+로 가상환경을 만들면 됩니다.** `py` 도 안 되면 python.org 에서 설치할 때
+`Add python.exe to PATH` 를 체크하세요.
+
 ### 가상환경 만들기
 
 작업할 폴더에서:
 
 ```powershell
-python -m venv .venv
+py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
