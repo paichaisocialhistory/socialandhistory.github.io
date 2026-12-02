@@ -29,6 +29,7 @@ def landmark_table(
     goal_depth: float = 5.5,
     goal_width: float = 18.32,
     penalty_dist: float = 11.0,
+    rotate180: bool = False,
 ) -> list[tuple[str, tuple[float, float]]]:
     """클릭할 수 있는 기준점 목록. 이름과 경기장 좌표(미터)의 짝.
 
@@ -38,7 +39,7 @@ def landmark_table(
     """
     cy = width / 2
     half_box, half_goal = box_width / 2, goal_width / 2
-    return [
+    table = [
         # 길이·폭만으로 정해지는 점 (가장 안전)
         ("왼쪽 위 코너", (0.0, 0.0)),
         ("오른쪽 위 코너", (length, 0.0)),
@@ -65,6 +66,12 @@ def landmark_table(
         ("오른쪽 골에어리어 위-바깥", (length - goal_depth, cy - half_goal)),
         ("오른쪽 골에어리어 아래-바깥", (length - goal_depth, cy + half_goal)),
     ]
+    if rotate180:
+        # 반대편에서 찍은 카메라용. 화면에서 "왼쪽 위"로 보이는 코너는 경기장
+        # 좌표로는 반대쪽 코너다. 두 카메라가 같은 좌표계를 쓰게 하려면 여기서
+        # 뒤집어 줘야 한다. 이름은 그대로 두어, 보이는 대로 찍으면 된다.
+        table = [(name, (length - x, width - y)) for name, (x, y) in table]
+    return table
 
 
 def solve(picked: list[dict]) -> tuple[np.ndarray, dict]:
@@ -122,11 +129,14 @@ def main() -> None:
     p.add_argument("--box-width", type=float, default=40.32)
     p.add_argument("--scale", type=float, default=0.0,
                    help="표시 배율. 0 이면 화면에 맞게 자동")
+    p.add_argument("--rotate180", action="store_true",
+                   help="경기장 반대편에서 찍은 카메라. 두 카메라가 같은 좌표계를 쓰도록 뒤집는다")
     p.add_argument("--list", action="store_true", help="기준점 목록만 출력하고 끝")
     args = p.parse_args()
 
     table = landmark_table(args.length, args.width,
-                           box_depth=args.box_depth, box_width=args.box_width)
+                           box_depth=args.box_depth, box_width=args.box_width,
+                           rotate180=args.rotate180)
     if args.list:
         print(f"경기장 {args.length} x {args.width} m 기준 기준점 목록:")
         for name, (x, y) in table:
@@ -146,7 +156,8 @@ def main() -> None:
     h, w = frame.shape[:2]
     scale = args.scale if args.scale > 0 else min(1.0, 1500 / w)
     print(f"영상 {w}x{h}, 표시 배율 {scale:.2f}")
-    print(f"경기장 {args.length} x {args.width} m 로 계산합니다.")
+    print(f"경기장 {args.length} x {args.width} m 로 계산합니다."
+          + ("  [반대편 카메라: 좌표를 뒤집습니다]" if args.rotate180 else ""))
     print("화면에 보이는 기준점만 클릭하고, 안 보이면 s 로 넘기세요. 4개 이상 필요합니다.\n")
 
     picked: list[dict] = []
@@ -212,6 +223,7 @@ def main() -> None:
         "frame": args.frame,
         "image_size": [w, h],
         "pitch": {"length": args.length, "width": args.width},
+        "rotate180": args.rotate180,
         "points": picked,
         "homography": homography.tolist(),
         "reprojection_error": report,

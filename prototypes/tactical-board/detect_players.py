@@ -29,6 +29,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out", type=Path, default=here / "out" / "detections.json")
     p.add_argument("--model", default="yolo11n.pt",
                    help="YOLO 모델. n(빠름) < s < m < l < x(정확). 기본 yolo11n.pt")
+    p.add_argument("--crops", type=Path, default=None,
+                   help="선수를 잘라낸 모음판 이미지를 이 경로에 저장한다. "
+                        "등번호나 조끼 색이 구분되는지 눈으로 확인하는 용도")
     p.add_argument("--every", type=int, default=1,
                    help="N 프레임마다 분석(기본 1=모두). 긴 경기는 2~5 로 줄여도 충분하다")
     p.add_argument("--conf", type=float, default=0.25, help="검출 신뢰도 하한")
@@ -41,6 +44,40 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--max-frames", type=int, default=None, help="앞에서 N 프레임만")
     return p.parse_args()
 
+
+
+def build_contact_sheet(crops: list, cell_h: int = 180, cols: int = 10):
+    """잘라낸 선수 이미지를 한 장에 모아 붙인다.
+
+    개인 식별이 가능한지는 수치로 따질 게 아니라 눈으로 봐야 한다. 등번호가
+    읽히는지, 조끼 색이 구분되는지, 머리색이나 체형으로 알아볼 수 있는지를
+    사람이 보고 판단할 수 있게 원본 비율 그대로 키워서 붙인다.
+    """
+    import numpy as np
+    import cv2
+
+    if not crops:
+        return None
+    tiles = []
+    for c in crops:
+        h, w = c.shape[:2]
+        if h < 2 or w < 2:
+            continue
+        scale = cell_h / h
+        tile = cv2.resize(c, (max(1, int(w * scale)), cell_h),
+                          interpolation=cv2.INTER_NEAREST)
+        tiles.append(tile)
+    if not tiles:
+        return None
+
+    cell_w = max(t.shape[1] for t in tiles) + 8
+    rows = (len(tiles) + cols - 1) // cols
+    sheet = np.full((rows * (cell_h + 8) + 8, cols * cell_w + 8, 3), 32, np.uint8)
+    for i, tile in enumerate(tiles):
+        r, c = divmod(i, cols)
+        y, x = 8 + r * (cell_h + 8), 8 + c * cell_w
+        sheet[y:y + cell_h, x:x + tile.shape[1]] = tile
+    return sheet
 
 def main() -> None:
     args = parse_args()
@@ -76,6 +113,8 @@ def main() -> None:
     frames: list[dict] = []
     sizes: list[float] = []
     seen_ids: set[int] = set()
+    crops: list = []
+    crop_seen: set[int] = set()
 
     # persist=True 로 프레임 사이 추적을 잇는다. classes=[0] 은 사람만.
     stream = model.track(
@@ -101,6 +140,15 @@ def main() -> None:
                 sizes.append(float(y2 - y1))
                 seen_ids.add(int(tid))
 
+                # 추적 번호마다 한 번씩만 잘라 둔다. 같은 사람 여러 장보다
+                # 서로 다른 사람 여러 명이 비교에 쓸모 있다.
+                if args.crops is not None and int(tid) not in crop_seen and len(crops) < 60:
+                    a, b = max(0, int(y1)), max(0, int(x1))
+                    piece = result.orig_img[a:int(y2), b:int(x2)]
+                    if piece.size:
+                        crops.append(piece.copy())
+                        crop_seen.add(int(tid))
+
         frames.append({"frame": index * args.every, "players": players})
 
         if writer is not None:
@@ -111,6 +159,15 @@ def main() -> None:
 
     if writer is not None:
         writer.release()
+
+    if args.crops is not None:
+        sheet = build_contact_sheet(crops)
+        if sheet is not None:
+            args.crops.parent.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(args.crops), sheet)
+            print(f"\n선수 조각 모음판: {args.crops} ({len(crops)}명분)")
+            print("  이 그림을 열어서 등번호가 읽히는지, 조끼 색이 구분되는지 보세요.")
+            print("  읽히지 않으면 개인 식별은 촬영 방식을 바꿔야 가능합니다.")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(
