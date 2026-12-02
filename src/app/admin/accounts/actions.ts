@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { ROLE_LABEL, isRole } from '@/lib/roles';
 import { createSupabaseServerClient, isAdmin } from '@/lib/supabase/server';
 import { describeError, fail, ok, text, type ActionState } from '@/lib/action-result';
 import { canIssueAccounts, createSupabaseAdminClient } from '@/lib/supabase/admin';
@@ -13,7 +14,7 @@ export async function setRole(formData: FormData): Promise<ActionState> {
   const userId = text(formData, 'user_id');
   const role = text(formData, 'role');
   if (!userId) return fail('계정을 찾을 수 없습니다.');
-  if (role !== 'student' && role !== 'staff') return fail('알 수 없는 역할입니다.');
+  if (!isRole(role)) return fail('알 수 없는 역할입니다.');
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.rpc('set_profile_role', {
@@ -23,7 +24,8 @@ export async function setRole(formData: FormData): Promise<ActionState> {
   if (error) return fail(describeError(error));
 
   revalidatePath('/admin/accounts');
-  return ok(role === 'staff' ? '교직원으로 지정했습니다.' : '학생으로 지정했습니다.');
+  revalidatePath('/admin/roles');
+  return ok(`${ROLE_LABEL[role]}(으)로 지정했습니다.`);
 }
 
 /** 학생 계정을 선수 기록과 연결한다. 연결해야 본인 장면을 볼 수 있다. */

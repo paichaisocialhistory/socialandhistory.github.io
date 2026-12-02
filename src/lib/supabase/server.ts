@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { isRole, type Role } from '@/lib/roles';
 import { createServerClient } from '@supabase/ssr';
 import { supabaseAnonKey, supabaseUrl } from '../env';
 
@@ -45,6 +46,28 @@ export async function isAdmin(): Promise<boolean> {
   return data === true;
 }
 
+/** 최종관리자 여부. 관리자를 임명하고 되돌릴 수 없는 작업을 할 수 있다. */
+export async function isOwner(): Promise<boolean> {
+  const supabase = await createSupabaseServerClient();
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return false;
+
+  const { data, error } = await supabase.rpc('is_owner');
+  if (error) return false;
+  return data === true;
+}
+
+/** 로그인한 사람의 역할. 비로그인이면 'student' 로 본다(열람만 가능). */
+export async function currentRole(): Promise<Role> {
+  const supabase = await createSupabaseServerClient();
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return 'student';
+
+  const { data, error } = await supabase.rpc('current_role_name');
+  if (error || !isRole(data)) return 'student';
+  return data;
+}
+
 /** 교직원(교사·코치·관리자) 여부. 학생 계정은 false. */
 export async function isStaff(): Promise<boolean> {
   const supabase = await createSupabaseServerClient();
@@ -59,7 +82,7 @@ export async function isStaff(): Promise<boolean> {
 export type Profile = {
   user_id: string;
   email: string | null;
-  role: 'student' | 'staff';
+  role: Role;
   player_id: string | null;
   /** 임시 비밀번호 상태. true 면 본인이 새 비밀번호를 정해야 한다. */
   must_set_password: boolean;

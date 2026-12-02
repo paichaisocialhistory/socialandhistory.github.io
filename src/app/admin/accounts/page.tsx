@@ -1,10 +1,11 @@
 import Link from 'next/link';
+import { ROLE_LABEL, type Role } from '@/lib/roles';
 import { createSupabaseServerClient, getCurrentUser, isAdmin } from '@/lib/supabase/server';
 import { Alert, Card, EmptyState, PageHeader } from '@/components/ui';
 import { ActionForm } from '@/components/action-form';
 import { SubmitButton } from '@/components/submit-button';
 import type { Player } from '@/lib/types';
-import { issueStudentAccounts, linkPlayer, resetStudentPassword, setRole } from './actions';
+import { issueStudentAccounts, linkPlayer, resetStudentPassword } from './actions';
 import { IssueAccountsForm } from '@/components/issue-accounts-form';
 import { ResetPasswordButton } from '@/components/reset-password-button';
 import { canIssueAccounts } from '@/lib/supabase/admin';
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic';
 type ProfileRow = {
   user_id: string;
   email: string | null;
-  role: 'student' | 'staff';
+  role: Role;
   player_id: string | null;
   created_at: string;
 };
@@ -60,7 +61,7 @@ export default async function AdminAccountsPage({
   const profiles = (profileRows as ProfileRow[] | null) ?? [];
   const players = (playerRows as Pick<Player, 'id' | 'name' | 'student_no' | 'grade'>[] | null) ?? [];
 
-  const staff = profiles.filter((p) => p.role === 'staff');
+  const managers = profiles.filter((p) => p.role === 'admin' || p.role === 'owner');
   const students = profiles.filter((p) => p.role === 'student');
 
   // 아직 계정이 없는 승인 선수만 발급 대상으로 보여 준다.
@@ -127,35 +128,28 @@ export default async function AdminAccountsPage({
       <div className="mb-5">
         <Alert kind="info">
           교사 계정은 본인이 먼저 로그인해야 목록에 나타납니다. 새 계정은 모두
-          <strong> 학생</strong>으로 시작하므로, 교사는 여기서 교직원으로 올려 주세요.
+          <strong> 일반 학생</strong>으로 시작합니다. 역할을 바꾸려면{' '}
+          <Link href="/admin/roles" className="underline">역할 관리</Link>로 가세요.
         </Alert>
       </div>
 
-      <Card title={`교직원 ${staff.length}명`} className="mb-5">
-        {staff.length === 0 ? (
-          <EmptyState>교직원으로 지정된 계정이 없습니다.</EmptyState>
+      <Card title={`관리자 ${managers.length}명`} className="mb-5">
+        {managers.length === 0 ? (
+          <EmptyState>관리자로 지정된 계정이 없습니다.</EmptyState>
         ) : (
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
                   <th>이메일</th>
-                  <th className="w-32" />
+                  <th className="w-32">역할</th>
                 </tr>
               </thead>
               <tbody>
-                {staff.map((profile) => (
+                {managers.map((profile) => (
                   <tr key={profile.user_id}>
                     <td className="font-medium">{profile.email ?? '(이메일 없음)'}</td>
-                    <td className="text-right">
-                      <ActionForm action={setRole}>
-                        <input type="hidden" name="user_id" value={profile.user_id} />
-                        <input type="hidden" name="role" value="student" />
-                        <SubmitButton className="btn-secondary !px-2.5 !py-1 !text-xs" pendingLabel="변경 중…">
-                          학생으로 내리기
-                        </SubmitButton>
-                      </ActionForm>
-                    </td>
+                    <td>{ROLE_LABEL[profile.role]}</td>
                   </tr>
                 ))}
               </tbody>
@@ -212,13 +206,6 @@ export default async function AdminAccountsPage({
                       <ResetPasswordButton userId={profile.user_id} action={resetStudentPassword} />
                     ) : null}
 
-                    <ActionForm action={setRole}>
-                      <input type="hidden" name="user_id" value={profile.user_id} />
-                      <input type="hidden" name="role" value="staff" />
-                      <SubmitButton className="btn-secondary !px-2.5 !py-1 !text-xs" pendingLabel="변경 중…">
-                        교직원으로 지정
-                      </SubmitButton>
-                    </ActionForm>
                   </div>
                 </div>
               </li>

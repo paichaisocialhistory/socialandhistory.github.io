@@ -41,6 +41,7 @@ function buildLinks({ features, isAdmin, isStaff, studentNo }: NavProps) {
   if (isAdmin) {
     links.push({ href: '/admin/players', label: '승인 대기' });
     links.push({ href: '/admin/accounts', label: '계정 관리' });
+    links.push({ href: '/admin/roles', label: '역할 관리' });
     if (features.playerAbilities) {
       links.push({ href: '/admin/abilities', label: '능력치 승인' });
     }
