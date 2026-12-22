@@ -6,7 +6,7 @@
 window.BRAWL_CONFIG = {
   // Google Apps Script 웹 앱 URL (…/exec)
   // 비워 두면 '체험 모드'로 동작합니다. (이 기기에만 저장, 미리 보기용)
-  SCRIPT_URL: '',
+  SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbwzY5-xi5XC_StNMMeRaK_tt6HMRG3xTYSkiROgcavS7p6-gX-BEABJKfNitSmTm8cf/exec',
 
   TITLE: '교내 브롤스타즈 대회',
   SUBTITLE: '본선 8강, 남은 3자리의 주인공을 찾습니다',
